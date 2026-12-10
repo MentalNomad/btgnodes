@@ -1,0 +1,11 @@
+/.venv*/
+/.test-*/
+/.test-requirements-*.txt
+/evidence/linux-wheels/
+/data/
+/fixtures/
+/runtime/
+/upstream/
+__pycache__/
+.pytest_cache/
+*.py[cod]

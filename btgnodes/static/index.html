@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>BTGnodes | Network observatory</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top"><a class="brand" href="/" aria-label="BTGnodes home"><span class="mark">₿</span><span>BTG<span class="light">nodes</span></span></a>
+      <nav aria-label="Page sections"><a href="#endpoints">Endpoints</a><a href="#distribution">Distribution</a><a href="#history">History</a><a href="#methodology">Methodology</a>
+      </nav><span class="network"><i></i> NETWORK OBSERVATORY</span>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">BITCOIN GOLD NETWORK <span> / </span> INDEPENDENT OBSERVATION
+          </p>
+          <h1>Bitcoin Gold<br><em>node explorer</em>
+          </h1>
+          <p class="intro">A snapshot of reachable Bitcoin Gold endpoints, measured from one vantage point.
+          </p>
+        </div>
+        <div class="snapshot-card">
+          <div class="card-top"><span>LATEST SNAPSHOT</span><span class="pulse">● &nbsp; OBSERVATION</span>
+          </div><strong id="total">—</strong><span class="unit">reachable endpoints</span>
+          <div class="card-bottom"><span id="snapshot-time">No completed snapshot yet</span><span id="age">—</span>
+          </div>
+        </div>
+      </section>
+      <section class="status-strip" aria-live="polite">
+        <div><span class="label">SNAPSHOT ID</span><strong id="snapshot-id">—</strong>
+        </div>
+        <div><span class="label">LATEST ATTEMPT</span><strong id="attempt">—</strong>
+        </div>
+        <div><span class="label">COVERAGE</span><strong id="coverage">—</strong>
+        </div>
+        <div class="freshness" id="freshness" role="status">Loading observation status…
+        </div>
+        <details>
+          <summary>Raw coverage metadata
+          </summary>
+          <pre id="coverage-raw">—
+          </pre>
+        </details>
+      </section>
+      <section id="endpoints" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">01 / EXPLORE
+            </p>
+            <h2>Reachable endpoints
+            </h2>
+            <p>Search the current observation. Each row is a reachable endpoint.
+            </p>
+          </div><span class="counter" id="row-count">—</span>
+        </div>
+        <form id="filters" class="filters"><label>Search<input name="search" type="search" placeholder="Address or user agent"></label><label>Transport<select name="transport"><option value="">All transports</option><option>ipv4</option><option>ipv6</option><option>tor</option><option>i2p</option></select></label><label>Country<input name="country" placeholder="e.g. US or Unknown"></label><label>ASN<input name="asn" placeholder="e.g. 42 or Unknown"></label><button type="submit">Apply filters <span>↗</span></button>
+        </form>
+        <div id="table-status" class="notice" role="status">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Endpoint</th><th>Transport</th><th>Country</th><th>ASN</th><th>Version / user agent</th><th>Height</th><th>Services</th>
+              </tr>
+            </thead>
+            <tbody id="nodes">
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination"><button id="previous" type="button">← Previous</button><span id="page">Page 1</span><button id="next" type="button">Next →</button>
+        </div>
+      </section>
+      <section id="distribution" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">02 / DISTRIBUTION
+            </p>
+            <h2>Where endpoints appear
+            </h2>
+            <p>Mutually exclusive categories within each breakdown. Unknown remains part of the total.
+            </p>
+          </div>
+        </div>
+        <div class="map-panel">
+          <div>
+            <h3>Country distribution
+            </h3>
+            <p>Color shows endpoints by approximate country. Select a country to filter the table.
+            </p>
+          </div><svg id="country-map" viewBox="0 0 720 360" role="group" aria-label="Map of observed endpoints by country. Country counts are also listed in the table below."></svg>
+          <p id="map-status" role="status">Loading country geometry…
+          </p>
+        </div>
+        <div class="distribution">
+          <article>
+            <h3>Transport
+            </h3>
+            <div id="transport-list">
+            </div>
+          </article>
+          <article>
+            <h3>Country
+            </h3>
+            <div id="country-list">
+            </div>
+          </article>
+          <article>
+            <h3>Autonomous system
+            </h3>
+            <div id="asn-list">
+            </div>
+          </article>
+        </div>
+        <p class="map-note">The country table includes Unknown and places without matching map geometry.
+        </p>
+      </section>
+      <section id="history" class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">03 / TIMELINE
+            </p>
+            <h2>Observation history
+            </h2>
+            <p>Completed observations and collection gaps, with coverage recorded for each run.
+            </p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Finished (UTC)</th><th>Status</th><th>Endpoints</th><th>Coverage</th>
+              </tr>
+            </thead>
+            <tbody id="history-rows">
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="methodology" class="section methodology">
+        <p class="eyebrow">04 / METHODOLOGY
+        </p>
+        <h2>What this measures
+        </h2>
+        <div class="method-grid">
+          <p>Each endpoint represents an address and port that completed a Bitcoin Gold version/verack handshake during the observation window. A multi-homed node can appear more than once.
+          </p>
+          <p>Coverage reflects the enabled transports and vantage for each run. A failed or partial attempt does not replace the last complete snapshot; its age remains visible above.
+          </p>
+          <p>Protocol version, user agent, services and height are reported by peers. Country and ASN are approximate enrichment and can be unknown. These observations are not a count of all Bitcoin Gold users or non-listening nodes.
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer><span class="brand"><span class="mark small">₿</span> BTGnodes</span><span>Independent network observation</span><a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>
