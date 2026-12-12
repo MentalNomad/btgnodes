@@ -6,6 +6,8 @@ let offset = 0;
 let total = 0;
 let nodeRequest = 0;
 let snapshotId = null;
+let nodesCurrent = false;
+let historyAttempt;
 let geometry = null;
 let countryCounts = [];
 let latestData = null;
@@ -72,8 +74,8 @@ function renderFreshness() {
   show('age', `${age} old`);
   const interval = snapshot.coverage?.expected_interval_seconds;
   const overdue = typeof interval === 'number' && interval > 0 && elapsed > interval * 1000;
-  const newerIncomplete = attempt && attempt.status !== 'complete' &&
-    Date.parse(attempt.finished_at) > Date.parse(snapshot.finished_at);
+  // The store orders all attempts at microsecond precision, including successes.
+  const newerIncomplete = attempt && attempt.status !== 'complete';
   const reasons = [];
   if (overdue) reasons.push('the expected observation interval has passed');
   if (newerIncomplete) reasons.push(`the newer attempt was ${attempt.status}`);
@@ -122,6 +124,13 @@ async function loadLatest() {
   show('coverage', coverageSummary(coverage));
   show('coverage-raw', coverage ? JSON.stringify(coverage, null, 2) : 'No coverage recorded');
   if (updateDistribution) {
+    // Never show endpoints from the previous snapshot under a new total.
+    offset = total = 0;
+    $('nodes').replaceChildren();
+    show('row-count', '—');
+    show('page', '—');
+    $('previous').disabled = $('next').disabled = true;
+    nodesCurrent = false;
     countryCounts = data.breakdowns.country ?? [];
     for (const key of ['transport', 'country', 'asn']) renderBreakdown(key, data.breakdowns[key]);
     renderMap();
@@ -131,6 +140,7 @@ async function loadLatest() {
 
 async function loadNodes() {
   const request = ++nodeRequest;
+  nodesCurrent = false;
   const params = new URLSearchParams();
   for (const [key, value] of new FormData($('filters'))) {
     const term = value.trim();
@@ -138,15 +148,19 @@ async function loadNodes() {
   }
   params.set('limit', limit);
   params.set('offset', offset);
-  const data = await get('/api/v1/nodes?' + params);
+  let data;
+  try {
+    data = await get('/api/v1/nodes?' + params);
+  } catch (e) {
+    if (request === nodeRequest) show('table-status', e.message);
+    return;
+  }
   if (request !== nodeRequest) return;
   if (data.snapshot_id !== snapshotId) {
-    await loadLatest();
-    if (request !== nodeRequest) return;
-    if (data.snapshot_id !== snapshotId) {
-      show('table-status', 'Snapshot changed while loading. Please apply filters again.');
-      return;
-    }
+    // A filter or page request can cross publication. Reconcile the whole view once.
+    if (!refreshing) return refresh();
+    show('table-status', 'Snapshot changed while loading. Retrying on the next refresh.');
+    return;
   }
   show('table-status', data.items.length ? '' : 'No endpoints match this view.');
   total = data.total;
@@ -163,11 +177,25 @@ async function loadNodes() {
     for (const value of [address, n.transport, n.country, n.asn, version, n.height, n.services]) cell(tr, value);
     body.appendChild(tr);
   }
+  nodesCurrent = true;
 }
 
 async function loadHistory() {
-  const rows = await get('/api/v1/history?limit=100');
   const body = $('history-rows');
+  let rows;
+  try {
+    rows = await get('/api/v1/history?limit=100');
+    if ((rows[0]?.id ?? null) !== (latestData.last_attempt?.id ?? null)) {
+      throw new Error('Observation history changed while loading.');
+    }
+  } catch (e) {
+    historyAttempt = undefined;
+    body.replaceChildren();
+    const tr = document.createElement('tr');
+    cell(tr, `${e.message} Retrying on the next refresh.`);
+    body.appendChild(tr);
+    return;
+  }
   body.replaceChildren();
   for (const h of rows) {
     const tr = document.createElement('tr');
@@ -179,25 +207,22 @@ async function loadHistory() {
     cell(tr, 'No observations recorded yet');
     body.appendChild(tr);
   }
-}
-
-function error(e) {
-  show('table-status', e.message);
+  historyAttempt = rows[0]?.id ?? null;
 }
 
 $('filters').addEventListener('submit', e => {
   e.preventDefault();
   offset = 0;
-  loadNodes().catch(error);
+  loadNodes();
 });
 $('previous').addEventListener('click', () => {
   offset = Math.max(0, offset - limit);
-  loadNodes().catch(error);
+  loadNodes();
 });
 $('next').addEventListener('click', () => {
   if (offset + limit < total) {
     offset += limit;
-    loadNodes().catch(error);
+    loadNodes();
   }
 });
 
@@ -233,7 +258,7 @@ function renderMap() {
       const select = () => {
         $('filters').elements.country.value = code;
         offset = 0;
-        loadNodes().catch(error);
+        loadNodes();
         $('endpoints').scrollIntoView();
       };
       path.addEventListener('click', select);
@@ -249,35 +274,30 @@ function renderMap() {
   show('map-status', 'Select a shaded country to filter endpoints. Unmapped and unknown counts remain in the country table.');
 }
 
-(async () => {
-  try {
-    await loadLatest();
-    await Promise.all([loadNodes(), loadHistory()]);
-  } catch (e) {
-    error(e);
-  }
-})();
 get('/world.geojson').then(data => {
   geometry = data;
   renderMap();
 }).catch(() => show('map-status', 'Map unavailable. Use the country table below.'));
 
 let refreshing = false;
-setInterval(async () => {
+async function refresh() {
   if (refreshing) return;
   refreshing = true;
-  const previousSnapshot = snapshotId;
-  const previousAttempt = latestData?.last_attempt?.id;
   try {
     await loadLatest();
-    if (snapshotId !== previousSnapshot) {
-      offset = 0;
-      await loadNodes();
-    }
-    if (latestData.last_attempt?.id !== previousAttempt) await loadHistory();
+    await Promise.all([
+      !nodesCurrent && loadNodes(),
+      historyAttempt !== (latestData.last_attempt?.id ?? null) && loadHistory(),
+    ]);
   } catch {
     renderFreshness();
+    const known = latestData ? $('freshness').textContent + ' ' : '';
+    show('freshness', known + 'Refresh failed. Retrying in one minute.');
+    $('freshness').className = 'freshness warning';
   } finally {
     refreshing = false;
   }
-}, 60000);
+}
+
+refresh();
+setInterval(refresh, 60000);
