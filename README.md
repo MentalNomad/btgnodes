@@ -16,3 +16,7 @@ Create a private runtime directory. With a vetted BTG seed, take a bounded obser
 Open http://127.0.0.1:8080. The API exposes /api/v1/latest, /api/v1/nodes, and /api/v1/history. A snapshot counts observed endpoints, not people or every network node. Failed windows keep the last complete snapshot; GeoIP is optional. Keep SQLite data and raw probe output private.
 
 This code-only snapshot comes from 1b2fa56, the local follow-up to the RC1 24-hour mainnet pilot. It excludes pilot logs, database snapshots and runtime artifacts. No public rollout is implied, and Tor/I2P are unqualified. See LICENSE and evidence/map.md for code and map notices.
+
+## December 12 source refresh
+
+Preserves the refresh-consistency changes from reviewed revision 125b8ad. The coordinator passed 29 Python tests and five dashboard tests; run the latter with node --test tests/dashboard.test.cjs. A real browser check and public rollout remain outstanding.
